@@ -26,8 +26,10 @@ struct AddSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Flare.ground.ignoresSafeArea())
             .navigationTitle("Add something")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(step == .category ? "Cancel" : "Back") {
@@ -44,6 +46,9 @@ struct AddSheet: View {
                 }
             }
         }
+        .tint(Flare.paper)
+        .preferredColorScheme(.dark)
+        .presentationBackground(Flare.ground)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $showCamera) {
@@ -58,8 +63,8 @@ struct AddSheet: View {
     }
 
     private var categoryStep: some View {
-        List {
-            Section {
+        ScrollView {
+            VStack(spacing: 10) {
                 ForEach(model.snapshot.categories.filter(\.enabled)) { category in
                     Button {
                         categoryID = category.id
@@ -68,36 +73,54 @@ struct AddSheet: View {
                         HStack(spacing: 12) {
                             CategoryMark(builtIn: category.builtIn, name: category.name, size: 36)
                             Text(category.name)
-                                .foregroundStyle(.primary)
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Flare.paper)
+                            Spacer()
                         }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 56)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
+                    .buttonStyle(.plain)
                 }
-            }
-            Section {
                 if naming {
                     TextField("Name", text: $newName)
+                        .font(.body)
+                        .foregroundStyle(Flare.paper)
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .onSubmit(addOwn)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 56)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     Button("Add", action: addOwn)
+                        .font(.headline)
+                        .foregroundStyle(Flare.paper)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .buttonStyle(.glass)
                         .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } else {
-                    Button("Add your own") {
+                    Button {
                         naming = true
                         nameFocused = true
+                    } label: {
+                        Text("Add your own")
+                            .font(.headline)
+                            .foregroundStyle(Flare.paper)
+                            .frame(maxWidth: .infinity, minHeight: 52)
                     }
+                    .buttonStyle(.glass)
                 }
             }
+            .padding(20)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
     }
 
     private var amountStep: some View {
         VStack(spacing: 20) {
             Text(typed.isEmpty ? "$0" : "$\(typed)")
                 .font(Flare.number(64))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Flare.paper)
                 .frame(maxWidth: .infinity)
             MoneyPad(typed: $typed)
         }
@@ -109,8 +132,9 @@ struct AddSheet: View {
         VStack(spacing: 16) {
             TextField("Add a note", text: $note)
                 .font(.title3)
+                .foregroundStyle(Flare.paper)
                 .padding(12)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .submitLabel(.done)
             Button {
                 showCamera = UIImagePickerController.isSourceTypeAvailable(.camera)
@@ -125,13 +149,16 @@ struct AddSheet: View {
                     }
                 }
                 .font(.headline)
+                .foregroundStyle(Flare.paper)
                 .frame(maxWidth: .infinity, minHeight: 56)
             }
             .buttonStyle(.glass)
             .disabled(working || saving || !UIImagePickerController.isSourceTypeAvailable(.camera))
             Button(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip" : "Save") { finish(photo: nil) }
                 .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(Flare.paper)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .buttonStyle(.glass)
                 .disabled(working || saving)
         }
         .padding(20)

@@ -14,6 +14,9 @@ struct ShovePlan: Equatable {
     var billCents: Int
     var beforeJar: Int
     var afterJar: Int
+    var crackBefore: Int = 0
+    var crackAfter: Int = 0
+    var zoomDown: Bool = false
 }
 
 enum PayRhythm: String, Equatable {
@@ -127,23 +130,38 @@ func nextJarLine(cents: Int) -> String {
 
 struct ShovePose: Equatable {
     var billY: Double
+    var billScale: Double
     var billAlpha: Double
     var fill: Double
     var scale: Double
     var goal: Int
     var upgraded: Bool
+    var cracks: Int
 }
 
-/// Leftover bills rise, then drop into the mouth. Crossing a full jar swells the glass and lets it settle back at the next goal.
-func shovePose(at t: Double, beforeJar: Int, afterJar: Int) -> ShovePose {
+/// One crack is $50 of hole. A broken morning heals one of those and zooms whatever is left after it.
+func jarCracks(debt: Int) -> Int {
+    guard debt > 0 else { return 0 }
+    return (debt + 4999) / 5000
+}
+
+func crackZoom(moved: Int) -> Int {
+    let moved = max(0, moved)
+    return moved > 5000 ? moved - 5000 : moved
+}
+
+/// Leftover money zooms into the mouth. A broken jar heals a crack and zooms the rest downward. Crossing a full jar swells the glass, then lets it settle.
+func shovePose(at t: Double, beforeJar: Int, afterJar: Int, crackBefore: Int = 0, crackAfter: Int = 0, zoomDown: Bool = false) -> ShovePose {
     let time = min(1, max(0, t))
     let crossings = jarCrossings(from: beforeJar, to: afterJar)
     let startFill = jarFill(cents: beforeJar)
     let endFill = jarFill(cents: afterJar)
-    let rise = unitRamp(time, 0.04, 0.38)
-    let drop = unitRamp(time, 0.38, 0.62)
-    let billY = 110 + (-310) * rise + 220 * drop
-    let billAlpha = time < 0.55 ? 1 : max(0, 1 - (time - 0.55) / 0.18)
+    let into = unitRamp(time, 0.12, 0.7)
+    let billScale = 1 - 0.82 * into
+    let billY = zoomDown ? -20 + 280 * into : 120 - 340 * into
+    let billAlpha = time < 0.72 ? 1 : max(0, 1 - (time - 0.72) / 0.16)
+    let heal = unitRamp(time, 0.35, 0.75)
+    let cracks = max(0, crackBefore + Int((Double(crackAfter - crackBefore) * heal).rounded()))
     var fill = startFill
     var scale = 1.0
     var goal = jarCapacity(cents: beforeJar)
@@ -166,7 +184,7 @@ func shovePose(at t: Double, beforeJar: Int, afterJar: Int) -> ShovePose {
         if time >= 0.6 { goal = jarCapacity(cents: afterJar) }
     }
     let passed = !crossings.isEmpty && scale > 1
-    return ShovePose(billY: billY, billAlpha: billAlpha, fill: fill, scale: scale, goal: goal, upgraded: passed)
+    return ShovePose(billY: billY, billScale: billScale, billAlpha: billAlpha, fill: fill, scale: scale, goal: goal, upgraded: passed, cracks: cracks)
 }
 
 func replay(_ days: [(cap: Int, spent: Int)]) -> (jar: Int, debt: Int) {
@@ -488,33 +506,45 @@ func shovePlan(
         return ShovePlan(plays: false, tappable: false, text: text, billCents: 0, beforeJar: beforeJar, afterJar: afterJar)
     }
     if afterDebt > beforeDebt {
+        let moved = afterDebt - beforeDebt
         return ShovePlan(
             plays: true,
             tappable: false,
             text: "While we slept, the hole grew to \(formatCents(afterDebt)).",
-            billCents: 0,
+            billCents: crackZoom(moved: moved),
             beforeJar: beforeJar,
-            afterJar: afterJar
+            afterJar: afterJar,
+            crackBefore: jarCracks(debt: beforeDebt),
+            crackAfter: jarCracks(debt: afterDebt),
+            zoomDown: true
         )
     }
     if afterJar < beforeJar {
+        let moved = beforeJar - afterJar
         return ShovePlan(
             plays: true,
             tappable: false,
-            text: "While we slept, the jar covered \(formatCents(beforeJar - afterJar)).",
-            billCents: 0,
+            text: "While we slept, the jar covered \(formatCents(moved)).",
+            billCents: crackZoom(moved: moved),
             beforeJar: beforeJar,
-            afterJar: afterJar
+            afterJar: afterJar,
+            crackBefore: max(jarCracks(debt: beforeDebt), 1),
+            crackAfter: jarCracks(debt: afterDebt),
+            zoomDown: true
         )
     }
     if afterDebt < beforeDebt, afterJar == beforeJar {
+        let moved = beforeDebt - afterDebt
         return ShovePlan(
             plays: true,
             tappable: false,
-            text: "While we slept, \(formatCents(beforeDebt - afterDebt)) paid the hole.",
-            billCents: 0,
+            text: "While we slept, \(formatCents(moved)) paid the hole.",
+            billCents: crackZoom(moved: moved),
             beforeJar: beforeJar,
-            afterJar: afterJar
+            afterJar: afterJar,
+            crackBefore: jarCracks(debt: beforeDebt),
+            crackAfter: jarCracks(debt: afterDebt),
+            zoomDown: true
         )
     }
     return ShovePlan(

@@ -58,6 +58,8 @@ struct YearView: View {
         .navigationTitle(String(shownYear))
         .navigationSubtitle(yearSpentLine)
         .navigationBarTitleDisplayMode(.large)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .tint(Flare.paper)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { shiftYear(-1) } label: { Image(systemName: "chevron.left") }

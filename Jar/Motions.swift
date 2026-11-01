@@ -84,10 +84,10 @@ struct ShoveView: View {
     var body: some View {
         VStack(spacing: 22) {
             if reduce {
-                glass(shovePose(at: 1, beforeJar: shove.plan.beforeJar, afterJar: shove.plan.afterJar))
+                glass(pose(at: 1))
             } else {
                 KeyframeAnimator(initialValue: PlayClock(time: 0), trigger: token) { clock in
-                    glass(shovePose(at: clock.time, beforeJar: shove.plan.beforeJar, afterJar: shove.plan.afterJar))
+                    glass(pose(at: clock.time))
                 } keyframes: { _ in
                     KeyframeTrack(\.time) { LinearKeyframe(1, duration: 2.2) }
                 }
@@ -120,9 +120,20 @@ struct ShoveView: View {
         }
     }
 
+    private func pose(at time: Double) -> ShovePose {
+        let plan = shove.plan
+        return shovePose(at: time, beforeJar: plan.beforeJar, afterJar: plan.afterJar, crackBefore: plan.crackBefore, crackAfter: plan.crackAfter, zoomDown: plan.zoomDown)
+    }
+
+    private func jarGaps(_ pose: ShovePose) -> Int {
+        if pose.cracks > 1 { return 3 }
+        if pose.cracks == 1 { return 1 }
+        return pose.fill == 0 ? 1 : 0
+    }
+
     private func glass(_ pose: ShovePose) -> some View {
         VStack(spacing: 18) {
-            ScoreJar(fill: pose.fill, stroke: Flare.paper, gaps: pose.fill == 0 ? 1 : 0, width: 180 * pose.scale)
+            ScoreJar(fill: pose.fill, stroke: Flare.paper, gaps: jarGaps(pose), width: 180 * pose.scale)
             if pose.upgraded {
                 Text("Jar upgraded!")
                     .font(Flare.number(28))
@@ -137,6 +148,7 @@ struct ShoveView: View {
                 .foregroundStyle(Flare.paper)
             if shove.plan.billCents > 0 {
                 BillPile(cents: shove.plan.billCents)
+                    .scaleEffect(pose.billScale, anchor: .top)
                     .offset(y: pose.billY)
                     .opacity(pose.billAlpha)
             }

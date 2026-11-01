@@ -19,6 +19,8 @@ struct WeekView: View {
         .navigationTitle(rangeTitle(week))
         .navigationSubtitle(spentLine(week))
         .navigationBarTitleDisplayMode(.large)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .tint(Flare.paper)
         .onAppear {
             guard !primed else { return }
             primed = true
