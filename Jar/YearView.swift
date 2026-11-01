@@ -55,17 +55,17 @@ struct YearView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Flare.ground.ignoresSafeArea())
-        .navigationTitle(Text(String(shownYear)).foregroundStyle(titleInk))
-        .navigationSubtitle(Text(yearSpentLine).foregroundStyle(titleInk))
+        .navigationTitle(Text(String(shownYear)).foregroundStyle(Flare.paper))
+        .navigationSubtitle(Text(yearSpentLine).foregroundStyle(Flare.paper))
         .navigationBarTitleDisplayMode(.large)
         .jarNavigationChrome()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { shiftYear(-1) } label: { Image(systemName: "chevron.left") }
+                Button { shiftYear(-1) } label: { Image(systemName: "chevron.left").foregroundStyle(Flare.paper) }
                     .accessibilityLabel("Previous year")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { shiftYear(1) } label: { Image(systemName: "chevron.right") }
+                Button { shiftYear(1) } label: { Image(systemName: "chevron.right").foregroundStyle(Flare.paper) }
                     .accessibilityLabel("Next year")
             }
         }
@@ -77,8 +77,6 @@ struct YearView: View {
     }
 
     private var shownYear: Int { year == 0 ? yearNumber(model.openDate) : year }
-
-    private var titleInk: Color { model.picture.climbs ? Flare.ground : Flare.paper }
 
     private var yearSpentLine: String {
         let prefix = String(format: "%04d-", shownYear)

@@ -16,8 +16,8 @@ struct WeekView: View {
             .padding(.bottom, 28)
         }
         .background(Flare.ground.ignoresSafeArea())
-        .navigationTitle(Text(rangeTitle(week)).foregroundStyle(titleInk))
-        .navigationSubtitle(Text(spentLine(week)).foregroundStyle(titleInk))
+        .navigationTitle(Text(rangeTitle(week)).foregroundStyle(Flare.paper))
+        .navigationSubtitle(Text(spentLine(week)).foregroundStyle(Flare.paper))
         .navigationBarTitleDisplayMode(.large)
         .jarNavigationChrome()
         .onAppear {
@@ -27,19 +27,17 @@ struct WeekView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { shift(-1) } label: { Image(systemName: "chevron.left") }
+                Button { shift(-1) } label: { Image(systemName: "chevron.left").foregroundStyle(Flare.paper) }
                     .accessibilityLabel("Previous week")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { shift(1) } label: { Image(systemName: "chevron.right") }
+                Button { shift(1) } label: { Image(systemName: "chevron.right").foregroundStyle(Flare.paper) }
                     .accessibilityLabel("Next week")
             }
         }
     }
 
     private var focus: String { anchor.isEmpty ? model.openDate : anchor }
-
-    private var titleInk: Color { model.picture.climbs ? Flare.ground : Flare.paper }
 
     private func spentLine(_ week: (start: String, end: String)) -> String {
         let days = daysFrom(week.start, until: addDays(week.end, 1, timeZone: model.timeZone), timeZone: model.timeZone)
