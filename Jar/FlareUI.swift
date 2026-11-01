@@ -229,9 +229,9 @@ struct MoneyPad: View {
             ForEach(keys, id: \.self) { key in
                 Button(key) { tap(key) }
                     .font(Flare.number(24))
-                    .foregroundStyle(Flare.paper)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Flare.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .buttonStyle(.glass)
             }
         }
     }

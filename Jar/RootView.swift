@@ -71,12 +71,6 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .allowsHitTesting(false)
             }
-            if model.coversTabs, model.tab == "today" {
-                addButton
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 16)
-            }
             if let face = model.face {
                 FacePlayView(play: face) { model.face = nil }
             }
@@ -104,17 +98,6 @@ struct RootView: View {
                 model.tab = new
             }
         }
-    }
-
-    private var addButton: some View {
-        Button { model.openAdd() } label: {
-            Image(systemName: "plus")
-                .font(.title2.weight(.bold))
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .accessibilityLabel("Add something")
     }
 
     private var editToken: Binding<EditID?> {

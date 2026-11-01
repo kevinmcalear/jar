@@ -80,20 +80,18 @@ struct WeekView: View {
                 Spacer()
                 heads(jarEntries)
             }
-            if days.contains(where: { canEditJarDay($0, open: model.openDate) }) || !jarEntries.isEmpty {
-                HStack(alignment: .top) {
-                    ForEach(days, id: \.self) { day in
-                        dayCell(day, entries: jarEntries.filter { $0.day == day })
+            VStack(spacing: 0) {
+                ForEach(days, id: \.self) { day in
+                    let entries = jarEntries.filter { $0.day == day }
+                    dayRow(day, entries: entries)
+                    if openDate == day {
+                        dayDetail(day)
                     }
-                }
-                if let openDate, days.contains(openDate) {
-                    dayDetail(openDate)
                 }
             }
         }
         .padding(16)
-        .background(Flare.surface, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(jarEntries.isEmpty ? Flare.line : Flare.flare, lineWidth: jarEntries.isEmpty ? 1 : 1.5))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     @ViewBuilder private func heads(_ entries: [Entry]) -> some View {
@@ -115,52 +113,53 @@ struct WeekView: View {
         }
     }
 
-    private func dayCell(_ day: String, entries: [Entry]) -> some View {
-        let leader = leaderID(entries)
-        let person = model.snapshot.people.first { $0.id == leader }
+    private func dayRow(_ day: String, entries: [Entry]) -> some View {
+        let editable = canEditJarDay(day, open: model.openDate)
+        let open = openDate == day
         let spent = entries.reduce(0) { $0 + $1.amount }
-        return Button {
-            guard canEditJarDay(day, open: model.openDate) else { return }
-            openDate = openDate == day ? nil : day
-        } label: {
-            VStack(spacing: 4) {
-                Text(letter(day))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Flare.muted)
-                if let person {
-                    PersonSticker(sticker: person.sticker, name: person.displayName, size: 28)
-                } else {
-                    Color.clear.frame(width: 28, height: 28)
+        let person = model.snapshot.people.first { $0.id == leaderID(entries) }
+        return HStack(spacing: 12) {
+            Button {
+                guard editable else { return }
+                openDate = open ? nil : day
+            } label: {
+                HStack(spacing: 12) {
+                    Text(dayTitle(day))
+                        .font(.body.weight(open ? .semibold : .regular))
+                        .foregroundStyle(editable ? Flare.paper : Flare.muted)
+                    Spacer(minLength: 8)
+                    if spent > 0 {
+                        Text(formatCents(spent))
+                            .foregroundStyle(Flare.paper)
+                            .lineLimit(1)
+                    }
+                    if let person {
+                        PersonSticker(sticker: person.sticker, name: person.displayName, size: 28)
+                    }
                 }
-                if spent > 0 {
-                    Text(formatCents(spent))
-                        .font(.caption)
-                        .foregroundStyle(Flare.paper)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity)
+            .buttonStyle(.plain)
+            .disabled(!editable)
+            .accessibilityLabel(spent > 0 ? "\(dayTitle(day)), \(formatCents(spent)) spent" : "\(dayTitle(day)), nothing logged")
+            if open && editable {
+                Button { model.openAdd(on: day) } label: {
+                    Image(systemName: "plus")
+                        .font(.body.weight(.bold))
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Add something")
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(!canEditJarDay(day, open: model.openDate))
-        .accessibilityLabel(spent > 0 ? "\(letter(day)), \(formatCents(spent)) spent" : "\(letter(day)), nothing logged")
+        .padding(.vertical, 6)
     }
 
     private func dayDetail(_ day: String) -> some View {
         let jar = model.snapshot.entries.filter { $0.day == day && $0.kind == "jar" }
         let outside = model.snapshot.entries.filter { $0.day == day && $0.kind == "outside" }
-        let spent = jar.reduce(0) { $0 + $1.amount }
         return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(weekday(day)).font(.subheadline.weight(.semibold)).foregroundStyle(Flare.muted)
-                Spacer()
-                if spent > 0 {
-                    Text("\(formatCents(spent)) spent")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Flare.paper)
-                }
-            }
             ForEach(jar) { entry in
                 let person = model.snapshot.people.first { $0.id == entry.personID }
                 let category = model.snapshot.categories.first { $0.id == entry.categoryID }
@@ -203,19 +202,6 @@ struct WeekView: View {
                     Text(formatCents(entry.amount)).foregroundStyle(Flare.muted)
                 }
             }
-            if canEditJarDay(day, open: model.openDate) {
-                HStack {
-                    Spacer()
-                    Button { model.openAdd(on: day) } label: {
-                        Image(systemName: "plus")
-                            .font(.body.weight(.bold))
-                            .frame(width: 32, height: 32)
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .accessibilityLabel("Add something")
-                }
-            }
         }
     }
 
@@ -242,19 +228,11 @@ struct WeekView: View {
         Dictionary(grouping: entries, by: \.personID).mapValues { $0.reduce(0) { $0 + $1.amount } }.max { $0.value < $1.value }?.key
     }
 
-    private func letter(_ day: String) -> String {
+    private func dayTitle(_ day: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = model.timeZone
-        formatter.dateFormat = "EEEEE"
-        return formatter.string(from: date(from: day, timeZone: model.timeZone) ?? Date()).uppercased()
-    }
-
-    private func weekday(_ day: String) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = model.timeZone
-        formatter.dateFormat = "EEEE"
+        formatter.dateFormat = "EEE d"
         return formatter.string(from: date(from: day, timeZone: model.timeZone) ?? Date())
     }
 

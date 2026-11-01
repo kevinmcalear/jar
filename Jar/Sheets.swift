@@ -26,8 +26,6 @@ struct AddSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(20)
-            .background(Flare.ground.ignoresSafeArea())
             .navigationTitle("Add something")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -60,65 +58,50 @@ struct AddSheet: View {
     }
 
     private var categoryStep: some View {
-        VStack(spacing: 16) {
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
-                    ForEach(model.snapshot.categories.filter(\.enabled)) { category in
-                        Button {
-                            categoryID = category.id
-                            if let next = nextJarStep(.category, tookPhoto: false) { step = next }
-                        } label: {
-                            VStack(spacing: 6) {
-                                CategoryMark(builtIn: category.builtIn, name: category.name, size: 56)
-                                Text(category.name)
-                                    .font(.caption)
-                                    .foregroundStyle(Flare.paper)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(2)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 96)
+        List {
+            Section {
+                ForEach(model.snapshot.categories.filter(\.enabled)) { category in
+                    Button {
+                        categoryID = category.id
+                        if let next = nextJarStep(.category, tookPhoto: false) { step = next }
+                    } label: {
+                        HStack(spacing: 12) {
+                            CategoryMark(builtIn: category.builtIn, name: category.name, size: 36)
+                            Text(category.name)
+                                .foregroundStyle(.primary)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
-            if naming {
-                TextField("Name", text: $newName)
-                    .font(.title3)
-                    .foregroundStyle(Flare.paper)
-                    .padding(12)
-                    .background(Flare.surface, in: RoundedRectangle(cornerRadius: 12))
-                    .focused($nameFocused)
-                    .submitLabel(.done)
-                    .onSubmit(addOwn)
-                Button("Add", action: addOwn)
-                    .font(.headline)
-                    .foregroundStyle(Flare.ground)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Flare.flare, in: RoundedRectangle(cornerRadius: 16))
-                    .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            } else {
-                Button("Add your own") {
-                    naming = true
-                    nameFocused = true
+            Section {
+                if naming {
+                    TextField("Name", text: $newName)
+                        .focused($nameFocused)
+                        .submitLabel(.done)
+                        .onSubmit(addOwn)
+                    Button("Add", action: addOwn)
+                        .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } else {
+                    Button("Add your own") {
+                        naming = true
+                        nameFocused = true
+                    }
                 }
-                .font(.headline)
-                .foregroundStyle(Flare.paper)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(Flare.surface, in: RoundedRectangle(cornerRadius: 16))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
     }
 
     private var amountStep: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 20) {
             Text(typed.isEmpty ? "$0" : "$\(typed)")
                 .font(Flare.number(64))
-                .foregroundStyle(Flare.paper)
+                .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity)
             MoneyPad(typed: $typed)
         }
+        .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -126,54 +109,33 @@ struct AddSheet: View {
         VStack(spacing: 16) {
             TextField("Add a note", text: $note)
                 .font(.title3)
-                .foregroundStyle(Flare.paper)
                 .padding(12)
-                .background(Flare.surface, in: RoundedRectangle(cornerRadius: 12))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                 .submitLabel(.done)
             Button {
                 showCamera = UIImagePickerController.isSourceTypeAvailable(.camera)
             } label: {
-                cameraGlass
+                HStack(spacing: 10) {
+                    if working {
+                        ProgressView()
+                        Text("Cutting the sticker")
+                    } else {
+                        Image(systemName: "camera")
+                        Text("Take a photo")
+                    }
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 56)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glass)
             .disabled(working || saving || !UIImagePickerController.isSourceTypeAvailable(.camera))
             Button(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip" : "Save") { finish(photo: nil) }
                 .font(.headline)
-                .foregroundStyle(Flare.muted)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .disabled(working || saving)
         }
+        .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private var cameraGlass: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Flare.surface)
-            FinderCorners()
-                .stroke(Flare.paper, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                .padding(28)
-            VStack(spacing: 18) {
-                if working {
-                    ProgressView().tint(Flare.paper)
-                    Text("Cutting the sticker")
-                        .font(.headline)
-                        .foregroundStyle(Flare.paper)
-                } else {
-                    Text("Take a photo")
-                        .font(.headline)
-                        .foregroundStyle(Flare.paper)
-                    ZStack {
-                        Circle().stroke(Flare.paper, lineWidth: 4)
-                        Circle().fill(Flare.flare).padding(7)
-                    }
-                    .frame(width: 78, height: 78)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Flare.line, lineWidth: 1))
-        .accessibilityLabel("Take a photo")
     }
 
     private func back() {
@@ -506,25 +468,6 @@ struct YesterdaySheet: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-    }
-}
-
-private nonisolated struct FinderCorners: Shape {
-    func path(in rect: CGRect) -> Path {
-        let arm: CGFloat = 28
-        var path = Path()
-        let corners: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
-            (rect.minX, rect.minY, 1, 1),
-            (rect.maxX, rect.minY, -1, 1),
-            (rect.minX, rect.maxY, 1, -1),
-            (rect.maxX, rect.maxY, -1, -1),
-        ]
-        for (x, y, dx, dy) in corners {
-            path.move(to: CGPoint(x: x, y: y + dy * arm))
-            path.addLine(to: CGPoint(x: x, y: y))
-            path.addLine(to: CGPoint(x: x + dx * arm, y: y))
-        }
-        return path
     }
 }
 
