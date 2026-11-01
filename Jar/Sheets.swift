@@ -64,26 +64,50 @@ struct AddSheet: View {
 
     private var categoryStep: some View {
         ScrollView {
-            VStack(spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 18) {
                 ForEach(model.snapshot.categories.filter(\.enabled)) { category in
                     Button {
                         categoryID = category.id
                         if let next = nextJarStep(.category, tookPhoto: false) { step = next }
                     } label: {
-                        HStack(spacing: 12) {
-                            CategoryMark(builtIn: category.builtIn, name: category.name, size: 36)
+                        VStack(spacing: 8) {
+                            CategoryMark(builtIn: category.builtIn, name: category.name, size: 72)
                             Text(category.name)
-                                .font(.body.weight(.semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(Flare.paper)
-                            Spacer()
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .frame(height: 32, alignment: .top)
                         }
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 56)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.plain)
                 }
-                if naming {
+                if !naming {
+                    Button {
+                        naming = true
+                        nameFocused = true
+                    } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus")
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(Flare.paper)
+                                .frame(width: 72, height: 72)
+                                .background(.ultraThinMaterial, in: Circle())
+                            Text("Your own")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Flare.paper)
+                                .frame(height: 32, alignment: .top)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add your own")
+                }
+            }
+            .padding(20)
+            if naming {
+                VStack(spacing: 12) {
                     TextField("Name", text: $newName)
                         .font(.body)
                         .foregroundStyle(Flare.paper)
@@ -91,7 +115,7 @@ struct AddSheet: View {
                         .submitLabel(.done)
                         .onSubmit(addOwn)
                         .padding(.horizontal, 16)
-                        .frame(minHeight: 56)
+                        .frame(minHeight: 52)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     Button("Add", action: addOwn)
                         .font(.headline)
@@ -99,20 +123,10 @@ struct AddSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .buttonStyle(.glass)
                         .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                } else {
-                    Button {
-                        naming = true
-                        nameFocused = true
-                    } label: {
-                        Text("Add your own")
-                            .font(.headline)
-                            .foregroundStyle(Flare.paper)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                    }
-                    .buttonStyle(.glass)
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
             }
-            .padding(20)
         }
     }
 

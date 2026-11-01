@@ -254,6 +254,98 @@ struct MoneyPad: View {
     }
 }
 
+extension View {
+    /// Large titles follow the color scheme. A broken jar is light mode, so the bar turns light and the title turns dark. Dark mode keeps the glass bar and light title.
+    func jarNavigationChrome() -> some View {
+        modifier(JarNavigationChrome())
+    }
+}
+
+private struct JarNavigationChrome: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let light = colorScheme == .light
+        content
+            .toolbarColorScheme(light ? .light : .dark, for: .navigationBar)
+            .tint(light ? Flare.ground : Flare.paper)
+            .modifier(JarLightBar(on: light))
+            .background(JarBarInk(light: light))
+    }
+}
+
+private struct JarLightBar: ViewModifier {
+    var on: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .toolbarBackground(Flare.paper, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+        } else {
+            content
+        }
+    }
+}
+
+/// The large title ignores a dark toolbar override while the app is in light mode, so the words stay black on the black page. Paint them from the scheme once the bar exists.
+private struct JarBarInk: UIViewControllerRepresentable {
+    var light: Bool
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.light = light
+        controller.paint()
+    }
+
+    final class Controller: UIViewController {
+        var light = false
+        private var paintedLight = false
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            paint()
+        }
+
+        func paint() {
+            guard let bar = navigationController?.navigationBar else { return }
+            if !light {
+                guard paintedLight else { return }
+                let reset = UINavigationBarAppearance()
+                bar.standardAppearance = reset
+                bar.scrollEdgeAppearance = reset
+                bar.compactAppearance = reset
+                bar.compactScrollEdgeAppearance = reset
+                bar.tintColor = nil
+                paintedLight = false
+                return
+            }
+            paintedLight = true
+            let appearance = UINavigationBarAppearance()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = UIColor(Flare.paper)
+            let ink = UIColor(Flare.ground)
+            let title: [NSAttributedString.Key: Any] = [.foregroundColor: ink]
+            appearance.titleTextAttributes = title
+            appearance.largeTitleTextAttributes = title
+            appearance.subtitleTextAttributes = title
+            appearance.largeSubtitleTextAttributes = title
+            bar.standardAppearance = appearance
+            bar.scrollEdgeAppearance = appearance
+            bar.compactAppearance = appearance
+            bar.compactScrollEdgeAppearance = appearance
+            bar.tintColor = ink
+        }
+    }
+}
+
 func cents(typed: String) -> Int {
     if typed.isEmpty { return 0 }
     let parts = typed.split(separator: ".", omittingEmptySubsequences: false)

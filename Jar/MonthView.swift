@@ -16,11 +16,10 @@ struct WeekView: View {
             .padding(.bottom, 28)
         }
         .background(Flare.ground.ignoresSafeArea())
-        .navigationTitle(rangeTitle(week))
-        .navigationSubtitle(spentLine(week))
+        .navigationTitle(Text(rangeTitle(week)).foregroundStyle(titleInk))
+        .navigationSubtitle(Text(spentLine(week)).foregroundStyle(titleInk))
         .navigationBarTitleDisplayMode(.large)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .tint(Flare.paper)
+        .jarNavigationChrome()
         .onAppear {
             guard !primed else { return }
             primed = true
@@ -39,6 +38,8 @@ struct WeekView: View {
     }
 
     private var focus: String { anchor.isEmpty ? model.openDate : anchor }
+
+    private var titleInk: Color { model.picture.climbs ? Flare.ground : Flare.paper }
 
     private func spentLine(_ week: (start: String, end: String)) -> String {
         let days = daysFrom(week.start, until: addDays(week.end, 1, timeZone: model.timeZone), timeZone: model.timeZone)
