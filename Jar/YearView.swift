@@ -10,6 +10,16 @@ struct YearView: View {
         let shown = year == 0 ? yearNumber(model.openDate) : year
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(String(shown))
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(Flare.paper)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(yearSpentLine)
+                        .font(.subheadline)
+                        .foregroundStyle(Flare.paper)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 monthTotals(shown)
                 if report.ready {
                     Text(formatCents(report.left, nearestDollar: true))
@@ -55,9 +65,7 @@ struct YearView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Flare.ground.ignoresSafeArea())
-        .navigationTitle(Text(String(shownYear)).foregroundStyle(Flare.paper))
-        .navigationSubtitle(Text(yearSpentLine).foregroundStyle(Flare.paper))
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .jarNavigationChrome()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
