@@ -21,7 +21,7 @@ func sealMark(_ name: String) -> String {
 
 /// A jar spend the other phone has not already shown. Edits count, including a past day. The first download and an unchanged echo do not.
 func shouldPostSpendNotice(kind: String, noticesLive: Bool, changed: Bool) -> Bool {
-    kind == "jar" && noticesLive && changed
+    (kind == "jar" || kind == "in") && noticesLive && changed
 }
 
 /// The push itself stays empty. An alert or a record field would put the amount on the wire.
@@ -30,8 +30,12 @@ func silentPushCarriesSpend(_ alert: String?, fieldKeys: [String]?) -> Bool {
     return !text.isEmpty || !(fieldKeys ?? []).isEmpty
 }
 
-func spendNoticeBody(amount: Int, note: String?, left: Int, removed: Bool = false) -> String {
+func spendNoticeBody(amount: Int, note: String?, left: Int, removed: Bool = false, into: Bool = false) -> String {
     if removed { return "Removed \(formatCents(amount))" }
+    if into {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? "\(formatCents(amount)) into the jar" : "\(formatCents(amount)) into the jar · \(trimmed)"
+    }
     let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let money = "\(formatCents(amount)) · \(formatCents(left)) left"
     guard !trimmed.isEmpty else { return money }

@@ -158,7 +158,7 @@ struct WeekView: View {
     }
 
     private func dayDetail(_ day: String) -> some View {
-        let jar = model.snapshot.entries.filter { $0.day == day && $0.kind == "jar" }
+        let jar = model.snapshot.entries.filter { $0.day == day && ($0.kind == "jar" || $0.kind == "in") }
         let outside = model.snapshot.entries.filter { $0.day == day && $0.kind == "outside" }
         return VStack(alignment: .leading, spacing: 8) {
             ForEach(jar) { entry in
@@ -173,14 +173,14 @@ struct WeekView: View {
                     CategoryMark(builtIn: category?.builtIn, name: category?.name ?? "", size: 22)
                     VStack(alignment: .leading) {
                         Text(person?.displayName ?? "").foregroundStyle(Flare.paper).lineLimit(1)
-                        Text(category?.name ?? "").font(.caption).foregroundStyle(Flare.muted).lineLimit(1)
+                        Text(entry.kind == "in" ? "Into the jar" : (category?.name ?? "")).font(.caption).foregroundStyle(Flare.muted).lineLimit(1)
                         if let note = entry.note, !note.isEmpty {
                             Text(note).font(.caption).foregroundStyle(Flare.muted).lineLimit(2)
                         }
                     }
                     Spacer(minLength: 8)
                     if let photo = entry.photo { PurchaseSticker(data: photo, side: 40) }
-                    Text(formatCents(entry.amount)).foregroundStyle(Flare.paper).lineLimit(1).layoutPriority(1)
+                    Text(entry.kind == "in" ? "+\(formatCents(entry.amount))" : formatCents(entry.amount)).foregroundStyle(Flare.paper).lineLimit(1).layoutPriority(1)
                 }
                 .contextMenu {
                     Button("Change amount") { model.editEntryID = entry.id }
@@ -211,7 +211,7 @@ struct WeekView: View {
         let open = model.openDate
         if days.contains(open), model.snapshot.days.first(where: { $0.date == open })?.settled != true {
             let settled = model.settledScore
-            let projected = project(jar: settled.jar, debt: settled.debt, cap: model.todayCap, spent: model.todaySpent)
+            let projected = project(jar: settled.jar, debt: settled.debt, cap: model.todayCap, spent: model.todaySpent, added: model.jarAdded(open))
             if projected.jar > settled.jar {
                 return "\(formatCents(projected.jar - settled.jar)) still to shove in · \(formatCents(settled.jar)) in the jar"
             }
@@ -219,7 +219,7 @@ struct WeekView: View {
         }
         let through = days.filter { day in model.snapshot.days.contains { $0.date == day && $0.settled } }
         let score = replay(through.map { day in
-            (cap: model.snapshot.days.first { $0.date == day }?.cap ?? 0, spent: model.jarSpent(day))
+            (cap: model.snapshot.days.first { $0.date == day }?.cap ?? 0, spent: model.jarSpent(day), added: model.jarAdded(day))
         })
         if score.debt > 0 { return "Jar ended \(formatCents(score.debt)) in the hole" }
         return "\(formatCents(score.jar)) in the jar"

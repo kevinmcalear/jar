@@ -27,19 +27,29 @@ enum PayRhythm: String, Equatable {
     case once
 }
 
-func settle(jar: Int, debt: Int, cap: Int, spent: Int) -> (jar: Int, debt: Int) {
+func settle(jar: Int, debt: Int, cap: Int, spent: Int, added: Int = 0) -> (jar: Int, debt: Int) {
     let remainder = cap - spent
+    let banked: (jar: Int, debt: Int)
     if remainder >= 0 {
         let pay = min(debt, remainder)
-        return (jar + (remainder - pay), debt - pay)
+        banked = (jar + (remainder - pay), debt - pay)
+    } else {
+        let over = -remainder
+        let take = min(jar, over)
+        banked = (jar - take, debt + (over - take))
     }
-    let over = -remainder
-    let take = min(jar, over)
-    return (jar - take, debt + (over - take))
+    return putIn(jar: banked.jar, debt: banked.debt, amount: added)
 }
 
-func project(jar: Int, debt: Int, cap: Int, spent: Int) -> (jar: Int, debt: Int) {
-    settle(jar: jar, debt: debt, cap: cap, spent: spent)
+/// Money put in pays the hole first. What is left goes into the jar.
+func putIn(jar: Int, debt: Int, amount: Int) -> (jar: Int, debt: Int) {
+    let amount = max(0, amount)
+    let pay = min(max(0, debt), amount)
+    return (jar + (amount - pay), debt - pay)
+}
+
+func project(jar: Int, debt: Int, cap: Int, spent: Int, added: Int = 0) -> (jar: Int, debt: Int) {
+    settle(jar: jar, debt: debt, cap: cap, spent: spent, added: added)
 }
 
 /// The glass doubles when it fills: $50, then $100, then $200. Exactly $50 is still the first glass, full. The next dollar is a bigger glass filling toward $100.
@@ -190,6 +200,12 @@ func shovePose(at t: Double, beforeJar: Int, afterJar: Int, crackBefore: Int = 0
 func replay(_ days: [(cap: Int, spent: Int)]) -> (jar: Int, debt: Int) {
     days.reduce((jar: 0, debt: 0)) { pair, day in
         settle(jar: pair.jar, debt: pair.debt, cap: day.cap, spent: day.spent)
+    }
+}
+
+func replay(_ days: [(cap: Int, spent: Int, added: Int)]) -> (jar: Int, debt: Int) {
+    days.reduce((jar: 0, debt: 0)) { pair, day in
+        settle(jar: pair.jar, debt: pair.debt, cap: day.cap, spent: day.spent, added: day.added)
     }
 }
 

@@ -54,7 +54,7 @@ check(quietDayCount(debt: 5000, usualCap: 5000) == 1, "one quiet day")
 
 let open = project(jar: 14000, debt: 0, cap: 5000, spent: 1800)
 check(open.jar == 17200 && open.debt == 0, "monday projection")
-check(replay([]).jar == 0, "open day does not settle")
+check(replay([] as [(cap: Int, spent: Int)]).jar == 0, "open day does not settle")
 
 let tz = TimeZone(identifier: "America/New_York")!
 func at(_ day: String, _ hour: Int, _ minute: Int) -> Date {
@@ -114,6 +114,10 @@ check(forgotten.tappable && forgotten.text.contains("Nothing was logged"), "forg
 let exact = shovePlan(beforeJar: 14000, beforeDebt: 0, afterJar: 14000, afterDebt: 0, days: [(5000, 5000)])
 check(!exact.plays && exact.text.contains("whole allowance"), "exact cap")
 check(replay([(cap: 5000, spent: 4500)]).jar == 500, "five dollars left banks")
+let put = settle(jar: 1000, debt: 0, cap: 5000, spent: 5000, added: 2000)
+check(put.jar == 3000 && put.debt == 0, "money put in lands in the jar")
+let heal = settle(jar: 0, debt: 3000, cap: 5000, spent: 5000, added: 2000)
+check(heal.jar == 0 && heal.debt == 1000, "money put in pays the hole first")
 check(firstDayToBank(open: "2026-10-27", latestSettled: nil, knownDays: ["2026-10-26", "2026-10-27"], timeZone: tz) == "2026-10-26", "an unsettled yesterday still banks")
 check(firstDayToBank(open: "2026-10-27", latestSettled: "2026-10-24", knownDays: [], timeZone: tz) == "2026-10-25", "resume after the last closed day")
 check(firstDayToBank(open: "2026-10-27", latestSettled: nil, knownDays: ["2026-10-27"], timeZone: tz) == nil, "today stays open")
@@ -239,7 +243,7 @@ check(faceForOrphanSpends(people: [(id: "kevin", referenced: true), (id: "bridge
 check(faceForOrphanSpends(people: [(id: "kevin", referenced: true), (id: "bridget", referenced: true)]) == nil, "everyone already has spends")
 check(faceForOrphanSpends(people: [(id: "kevin", referenced: false), (id: "bridget", referenced: false)]) == nil, "two empty people stay put")
 check(snacks.jar == 4400 && snacks.debt == 0, "projected bank")
-check(replay([]).jar == 0 && replay([]).debt == 0, "open day stays unsettled")
+check(replay([] as [(cap: Int, spent: Int)]).jar == 0 && replay([] as [(cap: Int, spent: Int)]).debt == 0, "open day stays unsettled")
 
 check(nextJarStep(.category, tookPhoto: false) == .amount, "category then amount")
 check(nextJarStep(.amount, tookPhoto: false) == .photo, "amount then photo")
@@ -249,6 +253,8 @@ check(pileLeftCents(cap: 5000, spent: 600) == 4400, "pile left")
 check(pileLeftCents(cap: 5000, spent: 5000) == 0, "pile gone")
 check(pileLeftCents(cap: 5000, spent: 8000) == 0, "overspend leaves an empty pile")
 check(shouldPostSpendNotice(kind: "jar", noticesLive: true, changed: true), "a new or edited jar spend")
+check(shouldPostSpendNotice(kind: "in", noticesLive: true, changed: true), "money put in notifies the other phone")
+check(spendNoticeBody(amount: 2000, note: nil, left: 5000, into: true) == "$20 into the jar", "a deposit says it went into the jar")
 check(!shouldPostSpendNotice(kind: "outside", noticesLive: true, changed: true), "outside is quiet")
 check(!shouldPostSpendNotice(kind: "jar", noticesLive: true, changed: false), "unchanged spend is quiet")
 check(!shouldPostSpendNotice(kind: "jar", noticesLive: false, changed: true), "first sync is quiet")

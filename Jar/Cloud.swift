@@ -595,10 +595,10 @@ extension AppModel {
     func applyDelete(name: String, type: String) {
         if type == "Entry", let entry = snapshot.entries.first(where: { $0.id == name }) {
             if shouldPostSpendNotice(kind: entry.kind, noticesLive: noticesLive, changed: true) {
-                queueSpendNotice(personID: entry.personID, personName: nil, sticker: nil, categoryID: entry.categoryID, categoryName: nil, amount: entry.amount, day: entry.day, note: entry.note, photo: nil, removed: true)
+                queueSpendNotice(personID: entry.personID, personName: nil, sticker: nil, categoryID: entry.categoryID, categoryName: nil, amount: entry.amount, day: entry.day, note: entry.note, photo: nil, removed: true, into: entry.kind == "in")
             }
             try? store?.deleteEntry(name)
-            if entry.kind == "jar" {
+            if entry.kind == "jar" || entry.kind == "in" {
                 try? store?.unsetSettled(from: entry.day)
                 try? store?.clearPourSeen(from: entry.day)
             }
@@ -875,10 +875,10 @@ extension AppModel {
         try? store?.insertEntry(entry)
         reload()
         guard shouldPostSpendNotice(kind: entry.kind, noticesLive: noticesLive, changed: changed) else { return }
-        queueSpendNotice(personID: entry.personID, personName: personName, sticker: string(record, "personSticker"), categoryID: entry.categoryID, categoryName: categoryName, amount: amount, day: day, note: note, photo: photo, removed: false)
+        queueSpendNotice(personID: entry.personID, personName: personName, sticker: string(record, "personSticker"), categoryID: entry.categoryID, categoryName: categoryName, amount: amount, day: day, note: note, photo: photo, removed: false, into: entry.kind == "in")
     }
 
-    private func queueSpendNotice(personID: String?, personName: String?, sticker: String?, categoryID: String?, categoryName: String?, amount: Int, day: String, note: String?, photo: Data?, removed: Bool) {
+    private func queueSpendNotice(personID: String?, personName: String?, sticker: String?, categoryID: String?, categoryName: String?, amount: Int, day: String, note: String?, photo: Data?, removed: Bool, into: Bool = false) {
         let person = snapshot.people.first { $0.id == personID }
         let category = snapshot.categories.first { $0.id == categoryID }
         let cap = snapshot.days.first { $0.date == day }?.cap ?? snapshot.settings?.usualCap ?? 0
@@ -886,12 +886,13 @@ extension AppModel {
         pendingNotices.append(SpendNotice(
             person: personName ?? person?.displayName ?? "Someone",
             sticker: sticker ?? person?.sticker,
-            category: categoryName ?? category?.name ?? "Jar",
+            category: into ? "Into the jar" : (categoryName ?? category?.name ?? "Jar"),
             amount: amount,
             left: max(0, cap - spent),
             note: note,
             photo: photo,
-            removed: removed
+            removed: removed,
+            into: into
         ))
     }
 

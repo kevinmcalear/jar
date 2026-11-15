@@ -197,7 +197,7 @@ struct TodayView: View {
 
     private var rows: some View {
         VStack(spacing: 8) {
-            ForEach(model.snapshot.entries.filter { $0.day == model.openDate && $0.kind == "jar" }) { entry in
+            ForEach(model.snapshot.entries.filter { $0.day == model.openDate && ($0.kind == "jar" || $0.kind == "in") }) { entry in
                 jarRow(entry)
             }
         }
@@ -217,7 +217,7 @@ struct TodayView: View {
                 Text(person?.displayName ?? "")
                     .foregroundStyle(Flare.paper)
                     .lineLimit(1)
-                Text(category?.name ?? "")
+                Text(entry.kind == "in" ? "Into the jar" : (category?.name ?? ""))
                     .font(.subheadline)
                     .foregroundStyle(Flare.muted)
                     .lineLimit(1)
@@ -230,7 +230,7 @@ struct TodayView: View {
             }
             Spacer(minLength: 8)
             if let photo = entry.photo { PurchaseSticker(data: photo) }
-            Text(formatCents(entry.amount))
+            Text(entry.kind == "in" ? "+\(formatCents(entry.amount))" : formatCents(entry.amount))
                 .font(Flare.number(20))
                 .foregroundStyle(Flare.paper)
                 .lineLimit(1)

@@ -10,13 +10,14 @@ struct SpendNotice {
     var note: String?
     var photo: Data?
     var removed: Bool = false
+    var into: Bool = false
 }
 
 func postSpendNotice(_ notice: SpendNotice) async {
     let content = UNMutableNotificationContent()
     content.title = notice.person
     content.subtitle = notice.category
-    content.body = spendNoticeBody(amount: notice.amount, note: notice.note, left: notice.left, removed: notice.removed)
+    content.body = spendNoticeBody(amount: notice.amount, note: notice.note, left: notice.left, removed: notice.removed, into: notice.into)
     content.sound = .default
     content.userInfo = ["open": "today"]
     if let photo = notice.photo, let attachment = noticeAttachment(photo, name: "spend") {

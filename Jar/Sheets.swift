@@ -14,6 +14,7 @@ struct AddSheet: View {
     @State private var working = false
     @State private var saving = false
     @State private var note = ""
+    @State private var into = false
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -27,7 +28,7 @@ struct AddSheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Flare.ground.ignoresSafeArea())
-            .navigationTitle("Add something")
+            .navigationTitle(into ? "Into the jar" : "Add something")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
@@ -38,8 +39,12 @@ struct AddSheet: View {
                 }
                 if step == .amount {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Next") {
-                            if let next = nextJarStep(.amount, tookPhoto: false) { step = next }
+                        Button(into ? "Save" : "Next") {
+                            if into {
+                                finish(photo: nil)
+                            } else if let next = nextJarStep(.amount, tookPhoto: false) {
+                                step = next
+                            }
                         }
                         .disabled(cents(typed: typed) <= 0)
                     }
@@ -64,6 +69,25 @@ struct AddSheet: View {
 
     private var categoryStep: some View {
         ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+            Button {
+                into = true
+                step = .amount
+            } label: {
+                HStack(spacing: 14) {
+                    ScoreJar(fill: 0.55, stroke: Flare.paper, gaps: 0, width: 44)
+                    Text("Into the jar")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Flare.paper)
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 76)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 18) {
                 ForEach(model.snapshot.categories.filter(\.enabled)) { category in
                     Button {
@@ -127,6 +151,7 @@ struct AddSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
             }
+            }
         }
     }
 
@@ -181,7 +206,9 @@ struct AddSheet: View {
 
     private func back() {
         switch step {
-        case .amount: step = .category
+        case .amount:
+            into = false
+            step = .category
         case .photo: step = .amount
         case .category: break
         }
@@ -196,7 +223,14 @@ struct AddSheet: View {
     }
 
     private func finish(photo: Data?) {
-        guard let categoryID, cents(typed: typed) > 0, !saving else { return }
+        guard cents(typed: typed) > 0, !saving else { return }
+        if into {
+            saving = true
+            model.logIn(amount: cents(typed: typed), day: model.addDay)
+            dismiss()
+            return
+        }
+        guard let categoryID else { return }
         saving = true
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         model.logJar(amount: cents(typed: typed), categoryID: categoryID, photo: photo, note: trimmed.isEmpty ? nil : trimmed, day: model.addDay)

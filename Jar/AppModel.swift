@@ -16,6 +16,7 @@ struct FacePlay: Identifiable, Equatable {
     var name: String
     var pileCents: Int
     var jarCents: Int
+    var intoJar: Bool = false
 }
 
 struct SheetToken: Identifiable {
@@ -69,7 +70,7 @@ final class AppModel {
     }
 
     var settledScore: (jar: Int, debt: Int) {
-        replay(settledDays().map { (cap: $0.cap, spent: jarSpent($0.date)) })
+        replay(settledDays().map { (cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
     }
 
     var todayCap: Int {
@@ -83,7 +84,7 @@ final class AppModel {
         let cap = todayCap
         let spent = todaySpent
         let settled = settledScore
-        let projected = project(jar: settled.jar, debt: settled.debt, cap: cap, spent: spent)
+        let projected = project(jar: settled.jar, debt: settled.debt, cap: cap, spent: spent, added: jarAdded(openDate))
         let remainder = cap - spent
         let usual = settings?.usualCap ?? 5000
         if projected.debt > 5000 {
@@ -427,7 +428,7 @@ final class AppModel {
             reload()
             sync.enqueueSave(open)
         }
-        let known = snapshot.days.map(\.date) + snapshot.entries.filter { $0.kind == "jar" }.map(\.day)
+        let known = snapshot.days.map(\.date) + snapshot.entries.filter { $0.kind == "jar" || $0.kind == "in" }.map(\.day)
         let latest = snapshot.days.filter(\.settled).map(\.date).max()
         if let start = firstDayToBank(open: open, latestSettled: latest, knownDays: known, timeZone: timeZone) {
             for day in daysFrom(start, until: open, timeZone: timeZone) {
@@ -440,7 +441,7 @@ final class AppModel {
             reload()
         }
         let unseen = snapshot.days.filter { $0.settled && !snapshot.pourSeen.contains($0.date) }.sorted { $0.date < $1.date }
-        let before = replay(snapshot.days.filter { $0.settled && snapshot.pourSeen.contains($0.date) }.sorted { $0.date < $1.date }.map { (cap: $0.cap, spent: jarSpent($0.date)) })
+        let before = replay(snapshot.days.filter { $0.settled && snapshot.pourSeen.contains($0.date) }.sorted { $0.date < $1.date }.map { (cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
         let after = settledScore
         try? store.saveScore(jar: after.jar, debt: after.debt)
         guard !unseen.isEmpty else { return }
@@ -495,6 +496,29 @@ final class AppModel {
         catchUp()
     }
 
+    func logIn(amount: Int, note: String? = nil, day: String? = nil) {
+        guard let store, amount > 0, let holder = snapshot.settings?.holderID else { return }
+        let target = day ?? openDate
+        guard canEditJarDay(target, open: openDate) else { return }
+        if let person = snapshot.people.first(where: { $0.id == holder }), person.sticker == "kevin" || person.sticker == "bridget" {
+            queuedFace = FacePlay(sticker: person.sticker, name: person.displayName, pileCents: 0, jarCents: amount, intoJar: true)
+        }
+        if target != openDate {
+            shove = nil
+            try? store.unsetSettled(from: target)
+            try? store.clearPourSeen(from: target)
+        }
+        let now = stamp()
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let entry = Entry(id: UUID().uuidString, day: target, personID: holder, amount: amount, kind: "in", categoryID: nil, chip: nil, rhythm: nil, note: trimmed.isEmpty ? nil : trimmed, photo: nil, createdAt: now, updatedAt: now, originLocal: true)
+        try? store.insertEntry(entry)
+        reload()
+        sync.enqueueSave(entry.id)
+        sync.sendSoon()
+        morningNote = nil
+        catchUp()
+    }
+
     func logOutside(amount: Int, chip: Chip, rhythm: PayRhythm, note: String, day: String) {
         guard let store, amount > 0 else { return }
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -508,7 +532,7 @@ final class AppModel {
 
     func deleteEntry(_ id: String) {
         guard let store, let entry = snapshot.entries.first(where: { $0.id == id }), canChange(entry) else { return }
-        if entry.kind == "jar", entry.day != openDate {
+        if entry.kind == "jar" || entry.kind == "in", entry.day != openDate {
             shove = nil
             try? store.unsetSettled(from: entry.day)
             try? store.clearPourSeen(from: entry.day)
@@ -517,12 +541,12 @@ final class AppModel {
         reload()
         sync.enqueueDelete(id)
         sync.sendSoon()
-        if entry.kind == "jar" { catchUp() }
+        if entry.kind == "jar" || entry.kind == "in" { catchUp() }
     }
 
     func changeAmount(_ id: String, amount: Int) {
         guard let store, amount > 0, var entry = snapshot.entries.first(where: { $0.id == id }), canChange(entry) else { return }
-        if entry.kind == "jar", entry.day != openDate {
+        if entry.kind == "jar" || entry.kind == "in", entry.day != openDate {
             shove = nil
             try? store.unsetSettled(from: entry.day)
             try? store.clearPourSeen(from: entry.day)
@@ -533,7 +557,7 @@ final class AppModel {
         reload()
         sync.enqueueSave(id)
         sync.sendSoon()
-        if entry.kind == "jar" { catchUp() }
+        if entry.kind == "jar" || entry.kind == "in" { catchUp() }
     }
 
     func setHolder(_ id: String) {
@@ -624,6 +648,10 @@ final class AppModel {
 
     func jarSpent(_ day: String) -> Int {
         snapshot.entries.filter { $0.day == day && $0.kind == "jar" }.reduce(0) { $0 + $1.amount }
+    }
+
+    func jarAdded(_ day: String) -> Int {
+        snapshot.entries.filter { $0.day == day && $0.kind == "in" }.reduce(0) { $0 + $1.amount }
     }
 
     func outsideSpent(_ day: String) -> Int {

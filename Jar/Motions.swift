@@ -40,12 +40,18 @@ struct FacePlayView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(play.jarCents > 0 ? "\(play.name) took from the jar" : "\(play.name) spent")
+        .accessibilityLabel(play.intoJar ? "\(play.name) put money into the jar" : (play.jarCents > 0 ? "\(play.name) took from the jar" : "\(play.name) spent"))
     }
 
     private func stage(_ pose: FacePose) -> some View {
         ZStack {
-            if play.jarCents > 0 {
+            if play.intoJar {
+                ScoreJar(fill: min(1, 0.15 + 0.7 * pose.fly), stroke: Flare.paper, gaps: 0, width: 140)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.leading, 36)
+                    .padding(.bottom, 120)
+                flying(play.jarCents, pose: pose, x: 40, y: -80, intoJar: true)
+            } else if play.jarCents > 0 {
                 ScoreJar(fill: max(0, 0.72 - 0.4 * pose.fly), stroke: Flare.paper, gaps: 0, width: 140)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(.leading, 36)
@@ -66,10 +72,12 @@ struct FacePlayView: View {
         }
     }
 
-    private func flying(_ cents: Int, pose: FacePose, x: CGFloat, y: CGFloat) -> some View {
-        BillPile(cents: cents)
+    private func flying(_ cents: Int, pose: FacePose, x: CGFloat, y: CGFloat, intoJar: Bool = false) -> some View {
+        let drift: CGFloat = intoJar ? -110 : 120
+        let drop: CGFloat = intoJar ? 260 : -300
+        return BillPile(cents: cents)
             .frame(width: 220)
-            .offset(x: x + pose.fly * 120, y: y + pose.fly * -300)
+            .offset(x: x + pose.fly * drift, y: y + pose.fly * drop)
             .opacity(pose.billAlpha)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
