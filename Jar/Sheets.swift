@@ -287,6 +287,7 @@ struct SettingsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var capText = ""
+    @State private var openedCap = ""
     @State private var goalText = ""
     @State private var newCategory = ""
     @State private var zoneQuery = ""
@@ -309,10 +310,7 @@ struct SettingsSheet: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    field("Usual daily cap", text: $capText, hint: "Starts tomorrow. Today stays \(formatCents(model.todayCap)).") { text in
-                        let amount = cents(typed: text)
-                        if !text.isEmpty, amount >= 0 { model.setUsualCap(amount) }
-                    }
+                    field("Usual daily cap", text: $capText, hint: "Starts today when you close Settings. Past days stay the same.") { _ in }
                     field("Savings goal", text: $goalText, hint: "Shown on Year. Leave it empty for none.") { text in
                         model.setGoal(text.isEmpty ? nil : cents(typed: text))
                     }
@@ -377,11 +375,19 @@ struct SettingsSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear {
                 capText = dollarText(model.snapshot.settings?.usualCap ?? 5000)
+                openedCap = capText
                 goalText = model.snapshot.settings?.savingsGoal.map(dollarText) ?? ""
             }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        // Saved once, on the way out. Saving each keystroke would make today $1, then $10, then $100.
+        .onDisappear(perform: saveCap)
+    }
+
+    private func saveCap() {
+        guard !capText.isEmpty, capText != openedCap else { return }
+        model.setUsualCap(cents(typed: capText.replacingOccurrences(of: ",", with: "")))
     }
 
     private var closeHour: Binding<Int> {
@@ -450,6 +456,74 @@ struct SettingsSheet: View {
     private func dollarText(_ cents: Int) -> String {
         cents.isMultiple(of: 100) ? String(cents / 100) : formatCents(cents).replacingOccurrences(of: "$", with: "")
     }
+}
+
+struct JarStorySheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let story = model.story {
+                        Text("Each day starts with a cap. What you don't spend goes into the jar when the day ends.")
+                            .foregroundStyle(Flare.muted)
+                        VStack(spacing: 0) {
+                            line(story.days == 1 ? "1 day's cap" : "\(story.days) days of caps", formatCents(story.allowed))
+                            line("Spent", formatCents(-story.spent))
+                            if story.added > 0 { line("Put in", "+\(formatCents(story.added))") }
+                            line(story.balance < 0 ? "In the hole" : "In the jar", formatCents(abs(story.balance)), bold: true)
+                        }
+                        .background(Flare.surface, in: RoundedRectangle(cornerRadius: 16))
+                        if story.quietDays > 0 {
+                            Text(quietLine(story))
+                                .foregroundStyle(Flare.paper)
+                        }
+                        Text("Counts every finished day since \(shortDay(story.since, timeZone: model.timeZone)). Today isn't in it yet.")
+                            .font(.subheadline)
+                            .foregroundStyle(Flare.muted)
+                    } else {
+                        Text("Nothing is in the jar yet. The first day hasn't ended.")
+                            .foregroundStyle(Flare.muted)
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Flare.ground.ignoresSafeArea())
+            .navigationTitle("The jar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func line(_ title: String, _ value: String, bold: Bool = false) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value)
+        }
+        .font(bold ? .body.weight(.semibold) : .body)
+        .foregroundStyle(Flare.paper)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private func quietLine(_ story: JarStory) -> String {
+        let days = story.quietDays == 1 ? "1 day has" : "\(story.quietDays) days have"
+        return "\(days) no spending logged, which put in \(formatCents(story.quietCents)). If you did spend on a day like that, add it in Week."
+    }
+}
+
+func shortDay(_ day: String, timeZone: TimeZone) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = timeZone
+    formatter.dateFormat = "MMM d"
+    return formatter.string(from: date(from: day, timeZone: timeZone) ?? Date())
 }
 
 struct EditAmountSheet: View {

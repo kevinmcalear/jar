@@ -214,9 +214,36 @@ func scoreThrough(_ end: String, days: [(date: String, cap: Int, spent: Int, add
     replay(days.filter { $0.date <= end }.sorted { $0.date < $1.date }.map { (cap: $0.cap, spent: $0.spent, added: $0.added) })
 }
 
-/// A new usual cap starts the day after it was set, so every later day has it. A phone that opened one of those days before the change arrived wrote the old cap.
-func daysToRecap(_ days: [(date: String, cap: Int)], usualCap: Int, changedOn: String) -> [String] {
-    days.filter { $0.date > changedOn && $0.cap != usualCap }.map(\.date)
+/// A new usual cap starts the day it was set, so today and every later day have it. A phone that opened one of those days before the change arrived wrote the old cap.
+/// Once the day it was set has closed, that day keeps the cap it closed with.
+func daysToRecap(_ days: [(date: String, cap: Int)], usualCap: Int, changedOn: String, open: String) -> [String] {
+    days.filter { $0.cap != usualCap && ($0.date > changedOn || ($0.date == changedOn && $0.date == open)) }.map(\.date)
+}
+
+/// Where the balance came from. What the days allowed, less what was spent, plus what was put in, is the jar less any hole.
+struct JarStory: Equatable {
+    var since: String
+    var days: Int
+    var allowed: Int
+    var spent: Int
+    var added: Int
+    var quietDays: Int
+    var quietCents: Int
+    var balance: Int { allowed - spent + added }
+}
+
+func jarStory(_ days: [(date: String, cap: Int, spent: Int, added: Int)]) -> JarStory? {
+    guard let since = days.map(\.date).min() else { return nil }
+    let quiet = days.filter { $0.spent == 0 }
+    return JarStory(
+        since: since,
+        days: days.count,
+        allowed: days.reduce(0) { $0 + $1.cap },
+        spent: days.reduce(0) { $0 + $1.spent },
+        added: days.reduce(0) { $0 + $1.added },
+        quietDays: quiet.count,
+        quietCents: quiet.reduce(0) { $0 + $1.cap }
+    )
 }
 
 func pile(remainderCents: Int) -> [BillFace] {

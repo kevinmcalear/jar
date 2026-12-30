@@ -768,7 +768,7 @@ extension AppModel {
     func recapDays() {
         guard opensHousehold(), let settings = snapshot.settings, let changed = date(from: settings.usualCapChangedAt) else { return }
         let changedOn = openDay(now: changed, timeZone: timeZone, closeHour: settings.closeHour)
-        let wrong = daysToRecap(snapshot.days.map { (date: $0.date, cap: $0.cap) }, usualCap: settings.usualCap, changedOn: changedOn)
+        let wrong = daysToRecap(snapshot.days.map { (date: $0.date, cap: $0.cap) }, usualCap: settings.usualCap, changedOn: changedOn, open: openDate)
         guard !wrong.isEmpty else { return }
         changeCaps(wrong, to: settings.usualCap)
         wrong.forEach { sync.enqueueSave($0) }

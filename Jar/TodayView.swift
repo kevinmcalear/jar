@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
+    @State private var showStory = false
 
     var body: some View {
         let picture = model.picture
@@ -35,7 +36,12 @@ struct TodayView: View {
                 } else {
                     pile(picture)
                     caption(picture)
-                    scoreLine(picture, ink: ink)
+                    Button { showStory = true } label: {
+                        scoreLine(picture, ink: ink)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows where the jar's money came from")
                     if model.todaySpent > 0 {
                         Text("\(formatCents(model.todaySpent)) spent")
                             .font(.subheadline)
@@ -56,6 +62,7 @@ struct TodayView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .swipeActionsContainer()
+        .sheet(isPresented: $showStory) { JarStorySheet() }
         .background((climb ? Flare.flare : Flare.ground).ignoresSafeArea())
         .navigationTitle("Today")
         .navigationSubtitle(model.todaySubtitle)
@@ -188,11 +195,20 @@ struct TodayView: View {
                         .font(Flare.number(28))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                    if settled.jar > 0, let since = model.story?.since {
+                        Text("saved since \(shortDay(since, timeZone: model.timeZone))")
+                            .font(.subheadline)
+                            .foregroundStyle(ink)
+                    }
                     Text(nextJarLine(cents: settled.jar))
                         .font(.subheadline)
                         .foregroundStyle(Flare.muted)
                 }
             }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Flare.muted)
         }
     }
 
