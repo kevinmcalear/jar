@@ -73,6 +73,10 @@ final class AppModel {
         replay(settledDays().map { (cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
     }
 
+    var story: JarStory? {
+        jarStory(settledDays().map { (date: $0.date, cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
+    }
+
     var todayCap: Int {
         snapshot.days.first { $0.date == openDate }?.cap ?? snapshot.settings?.usualCap ?? 5000
     }
@@ -572,9 +576,14 @@ final class AppModel {
         settings.usualCap = cents
         settings.usualCapChangedAt = stamp()
         settings.usualCapSetBy = settings.holderID
+        let today = openDate
         try? store?.insertSettings(settings)
+        try? store?.setCap(today, cents)
         reload()
+        // Settings first. A phone that got only the day would put the old cap back.
         sync.enqueueSave("settings")
+        sync.enqueueSave(today)
+        sync.sendSoon()
     }
 
     func setGoal(_ cents: Int?) {
@@ -664,8 +673,11 @@ final class AppModel {
     }
 
     private func publishPile() {
-        guard snapshot.settings != nil else { return }
-        PileBoard.write(pileLeftCents(cap: todayCap, spent: todaySpent))
+        guard let settings = snapshot.settings else { return }
+        PileBoard.write(PileSnapshot(
+            left: pileLeftCents(cap: todayCap, spent: todaySpent), day: openDate, nextCap: settings.usualCap,
+            timezone: timeZone.identifier, closeHour: settings.closeHour
+        ))
         WidgetCenter.shared.reloadAllTimelines()
     }
 

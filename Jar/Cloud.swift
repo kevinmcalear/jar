@@ -107,7 +107,7 @@ final class HouseholdSync: NSObject, CKSyncEngineDelegate {
     func fetch() async {
         if !pushesArmed { await installSubscriptions() }
         // One open downloads the whole zone. A cursor that already says "caught up" was skipping a spend that never arrived.
-        let refetch = UserDefaults.standard.string(forKey: "jar.zoneRefetch") != "17" || UserDefaults.standard.bool(forKey: "jar.resync")
+        let refetch = UserDefaults.standard.string(forKey: "jar.zoneRefetch") != "18" || UserDefaults.standard.bool(forKey: "jar.resync")
         if refetch {
             UserDefaults.standard.set(false, forKey: "jar.resync")
             resetSync()
@@ -121,9 +121,18 @@ final class HouseholdSync: NSObject, CKSyncEngineDelegate {
         } catch {
             fetched = false
         }
-        try? await sharedEngine?.fetchChanges()
+        var sharedFetched = false
+        do {
+            try await sharedEngine?.fetchChanges()
+            sharedFetched = true
+        } catch {
+            sharedFetched = false
+        }
+        if model?.snapshot.settings?.isOwner == false ? sharedFetched : fetched {
+            model?.recapDays()
+        }
         if refetch, fetched {
-            UserDefaults.standard.set("17", forKey: "jar.zoneRefetch")
+            UserDefaults.standard.set("18", forKey: "jar.zoneRefetch")
         }
         model?.collapseHouseholdCopies()
         model?.healLostFaces()
@@ -329,7 +338,8 @@ final class HouseholdSync: NSObject, CKSyncEngineDelegate {
             // A rejected save is queued again inside this send. Send it now, a few times, so it does not wait for the next launch.
             guard extraSends < 3, writer?.state.pendingRecordZoneChanges.isEmpty == false else { break }
             extraSends += 1
-            Task { try? await self.writer?.sendChanges() }
+            // Detached, because CloudKit crashes the app when a plain Task here inherits this callback and calls back into the engine.
+            Task.detached { try? await self.writer?.sendChanges() }
         default:
             break
         }
@@ -578,7 +588,11 @@ extension AppModel {
             try? store?.insertCategory(category)
         case "Day":
             guard let cap = openCents(data(record, "cap"), name, "cap") else { return }
-            if snapshot.days.contains(where: { $0.date == name }) { return }
+            if let local = snapshot.days.first(where: { $0.date == name }) {
+                // Both phones open the day on their own. The copy on the server wins, so they end up with the same cap.
+                if local.cap != cap { changeCaps([name], to: cap) }
+                return
+            }
             try? store?.insertDay(DayRow(date: name, cap: cap, settled: false))
         case "Entry":
             applyEntry(record)
@@ -663,8 +677,9 @@ extension AppModel {
 
     func joinSharedZone(ownerName: String) {
         guard !ownerName.isEmpty else { return }
+        // The $50 here is a placeholder. Dating it to now would beat the household's real cap and upload over it.
         var settings = snapshot.settings ?? HouseholdSettings(
-            timezone: TimeZone.current.identifier, closeHour: 4, usualCap: 5000, usualCapChangedAt: stamp(),
+            timezone: TimeZone.current.identifier, closeHour: 4, usualCap: 5000, usualCapChangedAt: stamp(.distantPast),
             usualCapSetBy: nil, savingsGoal: nil, kdfSalt: nil, kdfIterations: nil, verifier: nil, holderID: nil,
             isOwner: false, zoneOwner: ownerName
         )
@@ -749,6 +764,25 @@ extension AppModel {
         return (try? openField(verifier, record: "settings", field: "verifier", key: key)) == householdVerifier
     }
 
+    /// Runs after a fetch, when this phone has the household's latest usual cap. Before that it could push an old one.
+    func recapDays() {
+        guard opensHousehold(), let settings = snapshot.settings, let changed = date(from: settings.usualCapChangedAt) else { return }
+        let changedOn = openDay(now: changed, timeZone: timeZone, closeHour: settings.closeHour)
+        let wrong = daysToRecap(snapshot.days.map { (date: $0.date, cap: $0.cap) }, usualCap: settings.usualCap, changedOn: changedOn, open: openDate)
+        guard !wrong.isEmpty else { return }
+        changeCaps(wrong, to: settings.usualCap)
+        wrong.forEach { sync.enqueueSave($0) }
+    }
+
+    private func changeCaps(_ dates: [String], to cap: Int) {
+        for date in dates { try? store?.setCap(date, cap) }
+        reload()
+        // The morning shove was worked out from the old cap.
+        guard let playing = shove, playing.dates.contains(where: dates.contains) else { return }
+        shove = nil
+        catchUp()
+    }
+
     private func canReadSealed(_ record: CKRecord) -> Bool {
         guard let key else { return false }
         let name = record.recordID.recordName
@@ -799,7 +833,7 @@ extension AppModel {
 
     private func applySettings(_ record: CKRecord) {
         let name = record.recordID.recordName
-        var settings = snapshot.settings ?? HouseholdSettings(timezone: TimeZone.current.identifier, closeHour: 4, usualCap: 5000, usualCapChangedAt: stamp(), usualCapSetBy: nil, savingsGoal: nil, kdfSalt: nil, kdfIterations: nil, verifier: nil, holderID: nil, isOwner: false, zoneOwner: snapshot.settings?.zoneOwner)
+        var settings = snapshot.settings ?? HouseholdSettings(timezone: TimeZone.current.identifier, closeHour: 4, usualCap: 5000, usualCapChangedAt: stamp(.distantPast), usualCapSetBy: nil, savingsGoal: nil, kdfSalt: nil, kdfIterations: nil, verifier: nil, holderID: nil, isOwner: false, zoneOwner: snapshot.settings?.zoneOwner)
         if let timezone = string(record, "timezone") { settings.timezone = timezone }
         let hour = number(record, "closeHour")
         if hour >= 0, hour <= 23 { settings.closeHour = hour }

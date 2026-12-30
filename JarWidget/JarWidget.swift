@@ -18,14 +18,19 @@ struct PileProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (PileEntry) -> Void) {
-        let left = PileBoard.read() ?? (context.isPreview ? 4400 : nil)
+        let left = PileBoard.read()?.left(at: .now) ?? (context.isPreview ? 4400 : nil)
         completion(PileEntry(date: .now, left: left))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PileEntry>) -> Void) {
-        let entry = PileEntry(date: .now, left: PileBoard.read())
-        let next = Calendar.current.date(byAdding: .minute, value: 30, to: .now) ?? .now.addingTimeInterval(1800)
-        completion(Timeline(entries: [entry], policy: .after(next)))
+        let now = Date.now
+        let pile = PileBoard.read()
+        var entries = [PileEntry(date: now, left: pile?.left(at: now))]
+        // The day ends whether or not Jar is open, so the fresh pile is already on the timeline.
+        if let pile, let close = pile.nextClose(after: now) {
+            entries.append(PileEntry(date: close, left: pile.left(at: close)))
+        }
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(1800))))
     }
 }
 
