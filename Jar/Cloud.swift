@@ -338,7 +338,8 @@ final class HouseholdSync: NSObject, CKSyncEngineDelegate {
             // A rejected save is queued again inside this send. Send it now, a few times, so it does not wait for the next launch.
             guard extraSends < 3, writer?.state.pendingRecordZoneChanges.isEmpty == false else { break }
             extraSends += 1
-            Task { try? await self.writer?.sendChanges() }
+            // Detached, because CloudKit crashes the app when a plain Task here inherits this callback and calls back into the engine.
+            Task.detached { try? await self.writer?.sendChanges() }
         default:
             break
         }
