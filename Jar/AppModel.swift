@@ -664,8 +664,11 @@ final class AppModel {
     }
 
     private func publishPile() {
-        guard snapshot.settings != nil else { return }
-        PileBoard.write(pileLeftCents(cap: todayCap, spent: todaySpent))
+        guard let settings = snapshot.settings else { return }
+        PileBoard.write(PileSnapshot(
+            left: pileLeftCents(cap: todayCap, spent: todaySpent), day: openDate, nextCap: settings.usualCap,
+            timezone: timeZone.identifier, closeHour: settings.closeHour
+        ))
         WidgetCenter.shared.reloadAllTimelines()
     }
 

@@ -55,6 +55,7 @@ struct TodayView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .swipeActionsContainer()
         .background((climb ? Flare.flare : Flare.ground).ignoresSafeArea())
         .navigationTitle("Today")
         .navigationSubtitle(model.todaySubtitle)

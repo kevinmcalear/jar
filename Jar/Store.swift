@@ -100,6 +100,10 @@ final class Store {
         )
     }
 
+    func setCap(_ date: String, _ cap: Int) throws {
+        try run("UPDATE days SET cap = ? WHERE date = ?", [.int(cap), .text(date)])
+    }
+
     func setSettled(_ date: String, _ settled: Bool) throws {
         try run("UPDATE days SET settled = ? WHERE date = ?", [.int(settled ? 1 : 0), .text(date)])
     }

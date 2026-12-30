@@ -64,6 +64,7 @@ struct YearView: View {
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .swipeActionsContainer()
         .background(Flare.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .jarNavigationChrome()
@@ -203,6 +204,10 @@ struct YearView: View {
                     }
                     Spacer()
                     Text(formatCents(row.amount)).foregroundStyle(Flare.paper)
+                }
+                .contentShape(Rectangle())
+                .contextMenu {
+                    Button("Delete", role: .destructive) { model.deleteMoney(income: income, id: row.id) }
                 }
                 .swipeActions {
                     Button("Delete", role: .destructive) { model.deleteMoney(income: income, id: row.id) }

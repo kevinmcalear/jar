@@ -15,6 +15,7 @@ struct WeekView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 28)
         }
+        .swipeActionsContainer()
         .background(Flare.ground.ignoresSafeArea())
         .navigationTitle(Text(rangeTitle(week)).foregroundStyle(Flare.paper))
         .navigationSubtitle(Text(spentLine(week)).foregroundStyle(Flare.paper))
@@ -217,10 +218,8 @@ struct WeekView: View {
             }
             return "\(formatCents(settled.jar)) in the jar"
         }
-        let through = days.filter { day in model.snapshot.days.contains { $0.date == day && $0.settled } }
-        let score = replay(through.map { day in
-            (cap: model.snapshot.days.first { $0.date == day }?.cap ?? 0, spent: model.jarSpent(day), added: model.jarAdded(day))
-        })
+        let settled = model.snapshot.days.filter(\.settled).map { (date: $0.date, cap: $0.cap, spent: model.jarSpent($0.date), added: model.jarAdded($0.date)) }
+        let score = scoreThrough(days.last ?? open, days: settled)
         if score.debt > 0 { return "Jar ended \(formatCents(score.debt)) in the hole" }
         return "\(formatCents(score.jar)) in the jar"
     }

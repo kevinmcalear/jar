@@ -209,6 +209,16 @@ func replay(_ days: [(cap: Int, spent: Int, added: Int)]) -> (jar: Int, debt: In
     }
 }
 
+/// The jar as it stood at the end of a day. Every settled day up to it counts, because the jar carries over from week to week.
+func scoreThrough(_ end: String, days: [(date: String, cap: Int, spent: Int, added: Int)]) -> (jar: Int, debt: Int) {
+    replay(days.filter { $0.date <= end }.sorted { $0.date < $1.date }.map { (cap: $0.cap, spent: $0.spent, added: $0.added) })
+}
+
+/// A new usual cap starts the day after it was set, so every later day has it. A phone that opened one of those days before the change arrived wrote the old cap.
+func daysToRecap(_ days: [(date: String, cap: Int)], usualCap: Int, changedOn: String) -> [String] {
+    days.filter { $0.date > changedOn && $0.cap != usualCap }.map(\.date)
+}
+
 func pile(remainderCents: Int) -> [BillFace] {
     guard remainderCents > 0 else { return [] }
     let fullCount = remainderCents / 1000
@@ -355,6 +365,14 @@ func openDay(now: Date, timeZone: TimeZone, closeHour: Int) -> String {
     calendar.timeZone = timeZone
     let shifted = calendar.date(byAdding: .hour, value: -closeHour, to: now) ?? now
     return formatDay(shifted, timeZone: timeZone)
+}
+
+/// The moment this day ends and the next one opens. The inverse of openDay.
+func dayCloses(_ day: String, timeZone: TimeZone, closeHour: Int) -> Date? {
+    guard let next = date(from: addDays(day, 1, timeZone: timeZone), timeZone: timeZone) else { return nil }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    return calendar.date(byAdding: .hour, value: closeHour, to: next)
 }
 
 func formatDay(_ date: Date, timeZone: TimeZone) -> String {

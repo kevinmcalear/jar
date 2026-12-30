@@ -535,6 +535,7 @@ struct YesterdaySheet: View {
                 }
                 .padding(20)
             }
+            .swipeActionsContainer()
             .background(Flare.ground.ignoresSafeArea())
             .navigationTitle("Fix yesterday")
             .navigationBarTitleDisplayMode(.inline)

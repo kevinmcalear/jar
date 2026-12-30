@@ -252,6 +252,30 @@ check(nextJarStep(.photo, tookPhoto: true) == nil, "a photo saves as a sticker")
 check(pileLeftCents(cap: 5000, spent: 600) == 4400, "pile left")
 check(pileLeftCents(cap: 5000, spent: 5000) == 0, "pile gone")
 check(pileLeftCents(cap: 5000, spent: 8000) == 0, "overspend leaves an empty pile")
+let friday = PileSnapshot(left: 1200, day: "2026-10-23", nextCap: 10000, timezone: "America/New_York", closeHour: 4)
+check(friday.left(at: at("2026-10-24", 3, 59)) == 1200, "the widget keeps the pile until the day closes")
+check(friday.left(at: at("2026-10-24", 4, 0)) == 10000, "the widget starts a fresh pile when the day closes")
+check(friday.left(at: at("2026-10-27", 12, 0)) == 10000, "a phone left alone for days shows a fresh pile")
+check(friday.nextClose(after: at("2026-10-24", 3, 59)) == at("2026-10-24", 4, 0), "the widget turns over at the close")
+check(friday.nextClose(after: at("2026-10-24", 4, 0)) == at("2026-10-25", 4, 0), "then at the next close")
+for (day, closeHour) in [("2026-03-07", 4), ("2026-03-08", 4), ("2026-10-31", 4), ("2026-11-01", 4), ("2026-10-30", 0), ("2026-12-31", 23)] {
+    let close = dayCloses(day, timeZone: tz, closeHour: closeHour)!
+    check(openDay(now: close.addingTimeInterval(-1), timeZone: tz, closeHour: closeHour) == day, "\(day) is open until it closes")
+    check(openDay(now: close, timeZone: tz, closeHour: closeHour) == addDays(day, 1, timeZone: tz), "\(day) closes into the next day")
+}
+
+// $210 saved in the first week, $70 over in the second.
+let twoWeeks = daysFrom("2026-10-05", until: "2026-10-19", timeZone: tz).map { day in
+    (date: day, cap: 5000, spent: day < "2026-10-12" ? 2000 : 6000, added: 0)
+}
+check(scoreThrough("2026-10-11", days: twoWeeks) == (21000, 0), "the first week's balance")
+check(scoreThrough("2026-10-18", days: twoWeeks.reversed()) == (14000, 0), "the second week starts from the first week's balance")
+check(scoreThrough("2026-10-04", days: twoWeeks) == (0, 0), "nothing before the jar started")
+
+let capDays = [(date: "2026-12-29", cap: 5000), (date: "2026-12-30", cap: 5000), (date: "2026-12-31", cap: 5000), (date: "2027-01-01", cap: 10000)]
+check(daysToRecap(capDays, usualCap: 10000, changedOn: "2026-12-30") == ["2026-12-31"], "a day opened with the old cap gets the new one, and the day it changed stays")
+check(daysToRecap(capDays, usualCap: 10000, changedOn: "2027-01-01").isEmpty, "a change does not reach back")
+
 check(shouldPostSpendNotice(kind: "jar", noticesLive: true, changed: true), "a new or edited jar spend")
 check(shouldPostSpendNotice(kind: "in", noticesLive: true, changed: true), "money put in notifies the other phone")
 check(spendNoticeBody(amount: 2000, note: nil, left: 5000, into: true) == "$20 into the jar", "a deposit says it went into the jar")
