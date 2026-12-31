@@ -766,9 +766,15 @@ extension AppModel {
 
     /// Runs after a fetch, when this phone has the household's latest usual cap. Before that it could push an old one.
     func recapDays() {
-        guard opensHousehold(), let settings = snapshot.settings, let changed = date(from: settings.usualCapChangedAt) else { return }
+        guard opensHousehold() else { return }
+        adoptFreshCap()
+        guard let settings = snapshot.settings, let changed = date(from: settings.usualCapChangedAt) else { return }
         let changedOn = openDay(now: changed, timeZone: timeZone, closeHour: settings.closeHour)
-        let wrong = daysToRecap(snapshot.days.map { (date: $0.date, cap: $0.cap) }, usualCap: settings.usualCap, changedOn: changedOn, open: openDate)
+        let wrong = daysToRecap(snapshot.days.map { (date: $0.date, cap: $0.cap) }, usualCap: settings.usualCap, changedOn: changedOn)
+        if settings.usualCapChangedAt == freshCapStamp, !UserDefaults.standard.bool(forKey: "jar.freshCapSent") {
+            sync.enqueueSave("settings")
+            UserDefaults.standard.set(true, forKey: "jar.freshCapSent")
+        }
         guard !wrong.isEmpty else { return }
         changeCaps(wrong, to: settings.usualCap)
         wrong.forEach { sync.enqueueSave($0) }
@@ -850,6 +856,10 @@ extension AppModel {
                 settings.savingsGoal = goal
             }
         } else if remoteStamp < settings.usualCapChangedAt {
+            // The fresh cap was dated by the app, not typed here, so the household's goal still wins.
+            if settings.usualCapChangedAt == freshCapStamp, let goalData = data(record, "savingsGoal"), let goal = openCents(goalData, name, "savingsGoal") {
+                settings.savingsGoal = goal
+            }
             sync.enqueueSave("settings")
         }
         try? store?.insertSettings(settings)
@@ -915,7 +925,7 @@ extension AppModel {
     private func queueSpendNotice(personID: String?, personName: String?, sticker: String?, categoryID: String?, categoryName: String?, amount: Int, day: String, note: String?, photo: Data?, removed: Bool, into: Bool = false) {
         let person = snapshot.people.first { $0.id == personID }
         let category = snapshot.categories.first { $0.id == categoryID }
-        let cap = snapshot.days.first { $0.date == day }?.cap ?? snapshot.settings?.usualCap ?? 0
+        let cap = cap(on: day)
         let spent = snapshot.entries.filter { $0.day == day && $0.kind == "jar" }.reduce(0) { $0 + $1.amount }
         pendingNotices.append(SpendNotice(
             person: personName ?? person?.displayName ?? "Someone",

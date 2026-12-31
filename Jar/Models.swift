@@ -87,6 +87,7 @@ enum Chip: String, CaseIterable, Identifiable {
 }
 
 enum Picture: Equatable {
+    case practice(remainder: Int, cap: Int)
     case quiet(cap: Int)
     case growing(remainder: Int, shove: Int, cap: Int)
     case borrowing(amount: Int)

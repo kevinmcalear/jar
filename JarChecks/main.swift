@@ -273,19 +273,12 @@ check(scoreThrough("2026-10-18", days: twoWeeks.reversed()) == (14000, 0), "the 
 check(scoreThrough("2026-10-04", days: twoWeeks) == (0, 0), "nothing before the jar started")
 
 let capDays = [(date: "2026-12-29", cap: 5000), (date: "2026-12-30", cap: 5000), (date: "2026-12-31", cap: 5000), (date: "2027-01-01", cap: 10000)]
-check(daysToRecap(capDays, usualCap: 10000, changedOn: "2026-12-30", open: "2026-12-30") == ["2026-12-30", "2026-12-31"], "a new cap starts the day it is set")
-check(daysToRecap(capDays, usualCap: 10000, changedOn: "2026-12-30", open: "2026-12-31") == ["2026-12-31"], "the day it was set keeps its cap once it closes")
-check(daysToRecap(capDays, usualCap: 10000, changedOn: "2027-01-01", open: "2027-01-01").isEmpty, "a change does not reach back")
-
-check(jarStory([]) == nil, "no story before a day closes")
-let story = jarStory(twoWeeks)!
-check(story.since == "2026-10-05" && story.days == 14 && story.quietDays == 0, "the story covers every closed day")
-check(story.balance == 14000, "the story adds up to the jar")
-let mixed = [(date: "2026-10-05", cap: 5000, spent: 9000, added: 0), (date: "2026-10-06", cap: 5000, spent: 0, added: 1500), (date: "2026-10-07", cap: 10000, spent: 0, added: 0)]
-let mixedScore = scoreThrough("2026-10-07", days: mixed)
-let mixedStory = jarStory(mixed)!
-check(mixedStory.balance == mixedScore.jar - mixedScore.debt, "a hole along the way does not change the sum")
-check(mixedStory.quietDays == 2 && mixedStory.quietCents == 15000, "days with nothing logged bank the whole cap")
+check(daysToRecap(capDays, usualCap: 10000, changedOn: "2026-12-30") == ["2026-12-30", "2026-12-31"], "a new cap starts the day it is set")
+check(daysToRecap(capDays, usualCap: 10000, changedOn: "2027-01-01").isEmpty, "a change does not reach back")
+check(needsFreshCap(usualCap: 5000, changedAt: "2026-12-30T12:37:17.130Z"), "the old $50 moves to $100")
+check(!needsFreshCap(usualCap: 5000, changedAt: "2027-01-02T12:00:00.000Z"), "a later $50 is a choice and stays")
+check(!needsFreshCap(usualCap: 7500, changedAt: "2026-12-30T12:37:17.130Z"), "a cap someone picked stays")
+check(!countsTowardJar("2026-12-31") && countsTowardJar("2027-01-01"), "the jar starts on January 1")
 
 check(shouldPostSpendNotice(kind: "jar", noticesLive: true, changed: true), "a new or edited jar spend")
 check(shouldPostSpendNotice(kind: "in", noticesLive: true, changed: true), "money put in notifies the other phone")

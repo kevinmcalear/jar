@@ -210,6 +210,7 @@ struct WeekView: View {
     private func jarNote(days: [String], jarEntries: [Entry]) -> String {
         if jarEntries.isEmpty { return "Nothing logged" }
         let open = model.openDate
+        if let last = days.last, !countsTowardJar(min(last, open)) { return "Bonus round, not counted in the jar" }
         if days.contains(open), model.snapshot.days.first(where: { $0.date == open })?.settled != true {
             let settled = model.settledScore
             let projected = project(jar: settled.jar, debt: settled.debt, cap: model.todayCap, spent: model.todaySpent, added: model.jarAdded(open))
@@ -218,7 +219,7 @@ struct WeekView: View {
             }
             return "\(formatCents(settled.jar)) in the jar"
         }
-        let settled = model.snapshot.days.filter(\.settled).map { (date: $0.date, cap: $0.cap, spent: model.jarSpent($0.date), added: model.jarAdded($0.date)) }
+        let settled = model.bankedDays().map { (date: $0.date, cap: $0.cap, spent: model.jarSpent($0.date), added: model.jarAdded($0.date)) }
         let score = scoreThrough(days.last ?? open, days: settled)
         if score.debt > 0 { return "Jar ended \(formatCents(score.debt)) in the hole" }
         return "\(formatCents(score.jar)) in the jar"
