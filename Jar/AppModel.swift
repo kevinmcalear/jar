@@ -70,15 +70,15 @@ final class AppModel {
     }
 
     var settledScore: (jar: Int, debt: Int) {
-        replay(settledDays().map { (cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
+        replay(bankedDays().map { (cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
     }
 
-    var story: JarStory? {
-        jarStory(settledDays().map { (date: $0.date, cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
-    }
+    /// The open day always has the usual cap. Its own row can be behind until iCloud answers.
+    var todayCap: Int { snapshot.settings?.usualCap ?? freshCap }
 
-    var todayCap: Int {
-        snapshot.days.first { $0.date == openDate }?.cap ?? snapshot.settings?.usualCap ?? 5000
+    func cap(on day: String) -> Int {
+        if day == openDate { return todayCap }
+        return snapshot.days.first { $0.date == day }?.cap ?? todayCap
     }
 
     var todaySpent: Int { jarSpent(openDate) }
@@ -90,6 +90,7 @@ final class AppModel {
         let settled = settledScore
         let projected = project(jar: settled.jar, debt: settled.debt, cap: cap, spent: spent, added: jarAdded(openDate))
         let remainder = cap - spent
+        if !countsTowardJar(openDate) { return .practice(remainder: remainder, cap: cap) }
         let usual = settings?.usualCap ?? 5000
         if projected.debt > 5000 {
             return .climb(debt: projected.debt, days: quietDayCount(debt: projected.debt, usualCap: usual), usualCap: usual, remainder: remainder)
@@ -129,6 +130,7 @@ final class AppModel {
             let store = try Store()
             self.store = store
             snapshot = try store.load()
+            adoptFreshCap()
             sync.model = self
             sync.directory = store.directory
             loadSystemFields()
@@ -445,12 +447,12 @@ final class AppModel {
             reload()
         }
         let unseen = snapshot.days.filter { $0.settled && !snapshot.pourSeen.contains($0.date) }.sorted { $0.date < $1.date }
-        let before = replay(snapshot.days.filter { $0.settled && snapshot.pourSeen.contains($0.date) }.sorted { $0.date < $1.date }.map { (cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
+        let before = replay(bankedDays().filter { snapshot.pourSeen.contains($0.date) }.map { (cap: $0.cap, spent: jarSpent($0.date), added: jarAdded($0.date)) })
         let after = settledScore
         try? store.saveScore(jar: after.jar, debt: after.debt)
         guard !unseen.isEmpty else { return }
         if shove?.dates == unseen.map(\.date) { return }
-        let plan = shovePlan(beforeJar: before.jar, beforeDebt: before.debt, afterJar: after.jar, afterDebt: after.debt, days: unseen.map { (cap: $0.cap, spent: jarSpent($0.date)) })
+        let plan = shovePlan(beforeJar: before.jar, beforeDebt: before.debt, afterJar: after.jar, afterDebt: after.debt, days: unseen.filter { countsTowardJar($0.date) }.map { (cap: $0.cap, spent: jarSpent($0.date)) })
         if plan.plays {
             shove = ShoveShow(plan: plan, dates: unseen.map(\.date))
         } else {
@@ -479,7 +481,7 @@ final class AppModel {
         let target = day ?? openDate
         guard canEditJarDay(target, open: openDate) else { return }
         let beforeSpent = jarSpent(target)
-        let cap = snapshot.days.first { $0.date == target }?.cap ?? snapshot.settings?.usualCap ?? 5000
+        let cap = cap(on: target)
         if let person = snapshot.people.first(where: { $0.id == holder }), person.sticker == "kevin" || person.sticker == "bridget" {
             let split = spentSplit(amount: amount, beforeSpent: beforeSpent, cap: cap)
             queuedFace = FacePlay(sticker: person.sticker, name: person.displayName, pileCents: split.pile, jarCents: split.jar)
@@ -681,8 +683,19 @@ final class AppModel {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    private func settledDays() -> [DayRow] {
-        snapshot.days.filter(\.settled).sorted { $0.date < $1.date }
+    /// Finished days that count toward the jar.
+    func bankedDays() -> [DayRow] {
+        snapshot.days.filter { $0.settled && countsTowardJar($0.date) }.sorted { $0.date < $1.date }
+    }
+
+    /// Changes this phone only. recapDays uploads it once iCloud has answered.
+    @discardableResult func adoptFreshCap() -> Bool {
+        guard var settings = snapshot.settings, needsFreshCap(usualCap: settings.usualCap, changedAt: settings.usualCapChangedAt) else { return false }
+        settings.usualCap = freshCap
+        settings.usualCapChangedAt = freshCapStamp
+        do { try store?.insertSettings(settings) } catch { return false }
+        reload()
+        return true
     }
 
     private func canChange(_ entry: Entry) -> Bool {

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
-    @State private var showStory = false
 
     var body: some View {
         let picture = model.picture
@@ -36,12 +35,7 @@ struct TodayView: View {
                 } else {
                     pile(picture)
                     caption(picture)
-                    Button { showStory = true } label: {
-                        scoreLine(picture, ink: ink)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Shows where the jar's money came from")
+                    scoreLine(picture, ink: ink)
                     if model.todaySpent > 0 {
                         Text("\(formatCents(model.todaySpent)) spent")
                             .font(.subheadline)
@@ -62,7 +56,6 @@ struct TodayView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .swipeActionsContainer()
-        .sheet(isPresented: $showStory) { JarStorySheet() }
         .background((climb ? Flare.flare : Flare.ground).ignoresSafeArea())
         .navigationTitle("Today")
         .navigationSubtitle(model.todaySubtitle)
@@ -100,7 +93,7 @@ struct TodayView: View {
             Text("for today")
                 .font(.title3)
                 .foregroundStyle(Flare.muted)
-        case .growing(let remainder, _, _):
+        case .growing(let remainder, _, _), .practice(let remainder, _):
             Text(formatCents(max(0, remainder)))
                 .font(Flare.number(84))
                 .foregroundStyle(ink)
@@ -127,7 +120,7 @@ struct TodayView: View {
         switch picture {
         case .quiet(let cap):
             BillPile(cents: cap)
-        case .growing(let remainder, _, _):
+        case .growing(let remainder, _, _), .practice(let remainder, _):
             BillPile(cents: max(0, remainder))
         case .hole(_, let remainder):
             if remainder > 0 {
@@ -148,6 +141,11 @@ struct TodayView: View {
         switch picture {
         case .quiet(let cap):
             Text("A quiet day shoves \(formatCents(cap)) in at \(closeClock(model.snapshot.settings?.closeHour ?? 4)).")
+                .font(Flare.number(20))
+                .foregroundStyle(Flare.flare)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .practice(let remainder, _):
+            Text(remainder < 0 ? "\(formatCents(-remainder)) over. This is a bonus round, so it doesn't count." : "Bonus round. Savings start January 1.")
                 .font(Flare.number(20))
                 .foregroundStyle(Flare.flare)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,20 +193,11 @@ struct TodayView: View {
                         .font(Flare.number(28))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                    if settled.jar > 0, let since = model.story?.since {
-                        Text("saved since \(shortDay(since, timeZone: model.timeZone))")
-                            .font(.subheadline)
-                            .foregroundStyle(ink)
-                    }
                     Text(nextJarLine(cents: settled.jar))
                         .font(.subheadline)
                         .foregroundStyle(Flare.muted)
                 }
             }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Flare.muted)
         }
     }
 

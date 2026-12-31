@@ -48,7 +48,7 @@ struct YearView: View {
                         .font(.title3)
                         .foregroundStyle(Flare.paper)
                 }
-                Text("Since we started, the jar is at \(formatCents(model.settledScore.jar)).")
+                Text(countsTowardJar(model.openDate) ? "Since January 1, 2027, the jar is at \(formatCents(model.settledScore.jar))." : "The jar starts empty on January 1, 2027.")
                     .font(.subheadline)
                     .foregroundStyle(Flare.muted)
                 moneyList(income: true)
